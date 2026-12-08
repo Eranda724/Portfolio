@@ -1,5 +1,5 @@
 import { AnimatedBackground } from './AnimatedBackground';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Mail, MapPin, Phone, Send, CheckCircle2, Clock, MessageSquare } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { envConfig } from '../config/env';
@@ -7,12 +7,57 @@ import emailjs from '@emailjs/browser';
 
 export const ContactSection: React.FC = () => {
   const { colors } = useTheme();
+  const introRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      section.dataset.entered = 'true';
+      observer.disconnect();
+    }, { threshold: 0.08 });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const intro = introRef.current;
+    if (!intro) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (motion.matches || document.hidden) {
+        intro.style.removeProperty('--contact-heading-offset');
+        return;
+      }
+      const height = window.innerHeight;
+      const progress = Math.max(0, Math.min(1, (height * .98 - intro.getBoundingClientRect().top) / (height * .5)));
+      const eased = progress * progress * (3 - 2 * progress);
+      const distance = Math.min(64, Math.max(16, window.innerWidth * .04));
+      intro.style.setProperty('--contact-heading-offset', (distance * (1 - eased)).toFixed(2) + 'px');
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    motion.addEventListener('change', schedule);
+    document.addEventListener('visibilitychange', schedule);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      motion.removeEventListener('change', schedule);
+      document.removeEventListener('visibilitychange', schedule);
+      intro.style.removeProperty('--contact-heading-offset');
+    };
+  }, []);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
     service: 'Custom Software Development',
-    budget: '$5,000 - $15,000',
+    budget: '$5,000 to $15,000',
     message: '',
   });
 
@@ -22,6 +67,7 @@ export const ContactSection: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setSubmitError('');
 
@@ -56,7 +102,7 @@ export const ContactSection: React.FC = () => {
       setSubmitted(true);
       setFormData({
         name: '', email: '', phone: '', service: 'Custom Software Development',
-        budget: '$5,000 - $15,000', message: '',
+        budget: '$5,000 to $15,000', message: '',
       });
     } catch (error) {
       console.error('Contact email failed:', error);
@@ -68,10 +114,10 @@ export const ContactSection: React.FC = () => {
 
   return (
     <section
+      ref={sectionRef}
       id="contact"
       className="premium-section contact-section"
       style={{
-        padding: '100px 0',
         position: 'relative',
         background: colors.bgPrimary,
       }}
@@ -79,7 +125,7 @@ export const ContactSection: React.FC = () => {
       <AnimatedBackground />
       <div className="container-custom">
         {/* Header */}
-        <div className="section-intro" style={{ textAlign: 'center', maxWidth: '750px', margin: '0 auto 60px auto' }}>
+        <div className="section-intro section-intro-centered" ref={introRef}>
           <div
             style={{
               display: 'inline-flex',
@@ -107,7 +153,7 @@ export const ContactSection: React.FC = () => {
               marginBottom: '16px',
             }}
           >
-            <span className="flow-heading-line">Contact</span>
+            <span className="flow-heading-line">Contact</span>{' '}
             <span className="flow-heading-line">PEDIT Lab</span>
           </h2>
 
@@ -116,14 +162,7 @@ export const ContactSection: React.FC = () => {
           </p>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr',
-            gap: '48px',
-          }}
-          className="contact-grid"
-        >
+        <div className="contact-grid">
           {/* Contact Information & Cards */}
           <div className="contact-info">
             <h3 style={{ fontSize: '1.5rem', fontWeight: 800, color: colors.textPrimary, marginBottom: '24px' }}>
@@ -277,7 +316,7 @@ export const ContactSection: React.FC = () => {
             }}
           >
             {submitted ? (
-              <div style={{ textAlign: 'center', padding: '40px 20px' }}>
+              <div role="status" style={{ textAlign: 'center', padding: '40px 20px' }}>
                 <div
                   style={{
                     width: '72px',
@@ -304,13 +343,13 @@ export const ContactSection: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <form onSubmit={handleSubmit} aria-busy={submitting}>
                 <h3 style={{ fontSize: '1.4rem', fontWeight: 800, color: colors.textPrimary, marginBottom: '4px' }}>
                   Send Us a Project Inquiry
                 </h3>
 
                 <div>
-                  <label
+                  <label htmlFor="contact-name"
                     style={{
                       display: 'block',
                       fontSize: '0.82rem',
@@ -322,18 +361,18 @@ export const ContactSection: React.FC = () => {
                     Your Full Name *
                   </label>
                   <input
-                    type="text"
+                    type="text" autoComplete="name"
                     required
                     placeholder="e.g. Alex Morgan"
                     className="input-field"
-                    value={formData.name}
+                    id="contact-name" name="name" value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }} className="form-row">
+                <div className="form-row">
                   <div>
-                    <label
+                    <label htmlFor="contact-email"
                       style={{
                         display: 'block',
                         fontSize: '0.82rem',
@@ -345,17 +384,17 @@ export const ContactSection: React.FC = () => {
                       Email Address *
                     </label>
                     <input
-                      type="email"
+                      type="email" autoComplete="email"
                       required
                       placeholder="alex@company.com"
                       className="input-field"
-                      value={formData.email}
+                      id="contact-email" name="email" value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     />
                   </div>
 
                   <div>
-                    <label
+                    <label htmlFor="contact-phone"
                       style={{
                         display: 'block',
                         fontSize: '0.82rem',
@@ -367,18 +406,18 @@ export const ContactSection: React.FC = () => {
                       Phone Number
                     </label>
                     <input
-                      type="tel"
+                      type="tel" autoComplete="tel"
                       placeholder="+1 (555) 000-0000"
                       className="input-field"
-                      value={formData.phone}
+                      id="contact-phone" name="phone" value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     />
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }} className="form-row">
+                <div className="form-row">
                   <div>
-                    <label
+                    <label htmlFor="contact-service"
                       style={{
                         display: 'block',
                         fontSize: '0.82rem',
@@ -392,7 +431,7 @@ export const ContactSection: React.FC = () => {
                     <select
                       className="input-field"
                       style={{ cursor: 'pointer' }}
-                      value={formData.service}
+                      id="contact-service" name="service" value={formData.service}
                       onChange={(e) => setFormData({ ...formData, service: e.target.value })}
                     >
                       <option value="Cloud Infrastructure & Backend Services">Cloud & Backend Dev</option>
@@ -405,7 +444,7 @@ export const ContactSection: React.FC = () => {
                   </div>
 
                   <div>
-                    <label
+                    <label htmlFor="contact-budget"
                       style={{
                         display: 'block',
                         fontSize: '0.82rem',
@@ -419,19 +458,19 @@ export const ContactSection: React.FC = () => {
                     <select
                       className="input-field"
                       style={{ cursor: 'pointer' }}
-                      value={formData.budget}
+                      id="contact-budget" name="budget" value={formData.budget}
                       onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                     >
                       <option value="Under $5,000">Under $5,000</option>
-                      <option value="$5,000 - $15,000">$5,000 - $15,000</option>
-                      <option value="$15,000 - $50,000">$15,000 - $50,000</option>
+                      <option value="$5,000 to $15,000">$5,000 to $15,000</option>
+                      <option value="$15,000 to $50,000">$15,000 to $50,000</option>
                       <option value="$50,000+">$50,000 Enterprise</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label
+                  <label htmlFor="contact-message"
                     style={{
                       display: 'block',
                       fontSize: '0.82rem',
@@ -443,12 +482,12 @@ export const ContactSection: React.FC = () => {
                     Project Description & Requirements *
                   </label>
                   <textarea
-                    rows={4}
+                    rows={3}
                     required
                     placeholder="Tell us about your software requirements, design needs, cloud goals, IoT use case, or AI workflow..."
                     className="input-field"
                     style={{ resize: 'vertical' }}
-                    value={formData.message}
+                    id="contact-message" name="message" value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   />
                 </div>
@@ -460,7 +499,7 @@ export const ContactSection: React.FC = () => {
                   style={{ width: '100%', justifyContent: 'center', marginTop: '8px' }}
                 >
                   {submitting ? (
-                    <span>Encrypting & Dispatching...</span>
+                    <span>Sending your inquiry...</span>
                   ) : (
                     <>
                       <span>Submit Inquiry</span>
@@ -481,19 +520,6 @@ export const ContactSection: React.FC = () => {
           </div>
         </div>
       </div>
-
-      <style>{`
-        @media (min-width: 992px) {
-          .contact-grid {
-            grid-template-columns: 0.9fr 1.1fr !important;
-          }
-        }
-        @media (max-width: 600px) {
-          .form-row {
-            grid-template-columns: 1fr !important;
-          }
-        }
-      `}</style>
     </section>
   );
 };

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sun, Moon, Menu, X, ArrowRight } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-import logoImg from '../assets/Logo.jpeg';
 
 interface NavbarProps {
   onOpenQuote: () => void;
@@ -13,6 +12,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navHidden, setNavHidden] = useState(false);
+  const [navEntered, setNavEntered] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNavEntered(true), 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -29,19 +34,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
       return;
     }
 
-    let idleTimer = window.setTimeout(() => setNavHidden(true), 2000);
-    const showNavigation = () => {
-      setNavHidden(false);
+    const TOP_PIN_THRESHOLD_PX = 120;
+    let idleTimer = 0;
+
+    const scheduleAutoHide = () => {
       window.clearTimeout(idleTimer);
+      if (window.scrollY <= TOP_PIN_THRESHOLD_PX) return;
       idleTimer = window.setTimeout(() => {
         const header = document.querySelector('.premium-header');
         const focusedInside = header?.contains(document.activeElement) ?? false;
-        if (!header?.matches(':hover') && !focusedInside && !mobileMenuOpen) {
+        if (window.scrollY > TOP_PIN_THRESHOLD_PX && !header?.matches(':hover') && !focusedInside && !mobileMenuOpen) {
           setNavHidden(true);
         }
       }, 2600);
     };
 
+    const showNavigation = () => {
+      setNavHidden(false);
+      scheduleAutoHide();
+    };
+
+    scheduleAutoHide();
     window.addEventListener('pointermove', showNavigation, { passive: true });
     window.addEventListener('keydown', showNavigation);
     window.addEventListener('scroll', showNavigation, { passive: true });
@@ -68,9 +81,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
 
   return (
     <header
-      className={`premium-header fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${navHidden ? 'nav-is-hidden' : ''} ${
+      className={`premium-header fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${!navEntered ? 'hero-nav-enter' : ''} ${navHidden ? 'nav-is-hidden' : ''} ${
         scrolled ? 'glass-nav py-3 shadow-lg' : 'bg-transparent py-5'
       }`}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) setNavEntered(true);
+      }}
       onPointerEnter={() => setNavHidden(false)}
       onFocusCapture={() => setNavHidden(false)}
     >
@@ -86,14 +102,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
               overflow: 'hidden',
               border: `2px solid ${colors.primary}`,
               boxShadow: `0 0 15px ${colors.glowPrimary}`,
-              background: '#000',
+              background: 'var(--bg-elevated-2)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
             <img
-              src={logoImg}
+              src="/visuals/pedit-logo.webp"
+              decoding="async"
+              width={192}
+              height={192}
               alt="PEDIT Lab Logo"
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
@@ -102,20 +121,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ fontWeight: 800, fontSize: '1.35rem', letterSpacing: '-0.5px', color: colors.textPrimary }}>
                 PEDIT<span style={{ color: colors.primary }}> LAB</span>
-              </span>
-              <span
-                style={{
-                  background: 'rgba(0, 240, 255, 0.15)',
-                  color: colors.primary,
-                  border: `1px solid ${colors.primary}`,
-                  fontSize: '0.65rem',
-                  fontWeight: 700,
-                  padding: '2px 6px',
-                  borderRadius: '6px',
-                  textTransform: 'uppercase',
-                }}
-              >
-                2026
               </span>
             </div>
             <p style={{ fontSize: '0.7rem', color: colors.textSecondary, letterSpacing: '0.5px', margin: 0, marginTop: '-2px' }}>
@@ -130,9 +135,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
             <a
               key={link.name}
               href={link.href}
+              aria-current={activeSection === link.href.replace('/#', '') ? 'location' : undefined}
               style={{
                 color: activeSection === link.href.replace('/#', '') ? colors.primary : colors.textSecondary,
-                fontWeight: activeSection === link.href.replace('/#', '') ? 700 : 500,
+                fontWeight: 600,
                 fontSize: '0.92rem',
                 textDecoration: 'none',
                 transition: 'color 0.2s ease',
@@ -143,6 +149,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
               {link.name}
               {activeSection === link.href.replace('/#', '') && (
                 <span
+                  className="nav-active-underline"
                   style={{
                     position: 'absolute',
                     bottom: '-4px',
@@ -221,7 +228,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
       {mobileMenuOpen && (
         <div
           style={{
-            background: colors.bgModal,
+            background: 'var(--bg-elevated-2)',
             borderBottom: `1px solid ${colors.borderColor}`,
             padding: '24px 16px',
             display: 'flex',
@@ -234,6 +241,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
             <a
               key={link.name}
               href={link.href}
+              aria-current={activeSection === link.href.replace('/#', '') ? 'location' : undefined}
               onClick={() => setMobileMenuOpen(false)}
               style={{
                 color: colors.textPrimary,
@@ -242,7 +250,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuote, activeSection }) =>
                 textDecoration: 'none',
                 padding: '8px 12px',
                 borderRadius: '8px',
-                background: activeSection === link.href.replace('/#', '') ? 'rgba(0, 240, 255, 0.1)' : 'transparent',
+                background: activeSection === link.href.replace('/#', '') ? 'color-mix(in srgb, var(--accent-primary) 10%, transparent)' : 'transparent',
               }}
             >
               {link.name}

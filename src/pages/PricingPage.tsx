@@ -9,13 +9,13 @@ import type { Plan } from '../data/pricing';
 import './PricingPage.css';
 import { envConfig } from '../config/env';
 
-import imgSoftware from '../assets/se.png';
 import imgAiml from '../assets/ai.png';
 import imgIot from '../assets/iot.png';
 import imgDbcloud from '../assets/cloud.png';
 import imgDataai from '../assets/data.png';
 import imgNetwork from '../assets/network.png';
 
+const imgSoftware = '/visuals/pricing-software.webp';
 const MAX_ADDON_QTY = 10;
 
 const SERVICE_IMAGES: Record<string, string> = {
@@ -42,21 +42,34 @@ const STEPS = [
 
 type Errors = { name?: string; email?: string; phone?: string; figmaUrl?: string };
 
+type Step = 1 | 2 | 3 | 4;
+
 export default function PricingPage() {
-  const { colors } = useTheme();
   const [searchParams] = useSearchParams();
   const isStudentPricing = searchParams.get('audience') === 'student';
   const pricingServices = isStudentPricing ? STUDENT_SERVICES : SERVICES;
-  const pricingCategories = isStudentPricing ? STUDENT_CATEGORIES : CATEGORIES;
   const urlService = searchParams.get('service');
-  const validUrlService = urlService && pricingServices.some((s) => s.id === urlService) ? urlService : null;
+  const initialServiceId = pricingServices.some((service) => service.id === urlService) ? urlService : null;
 
-  // step: 1 = service, 2 = plan + addons, 3 = checkout, 4 = success
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(validUrlService ? 2 : 1);
-  const [serviceId, setServiceId] = useState<string | null>(validUrlService);
-  const [planId, setPlanId] = useState<string>('standard');
+  return <PricingFlow
+    key={(isStudentPricing ? 'student:' : 'business:') + (initialServiceId ?? '')}
+    isStudentPricing={isStudentPricing}
+    initialServiceId={initialServiceId}
+  />;
+}
+
+function PricingFlow({ isStudentPricing, initialServiceId }: {
+  isStudentPricing: boolean;
+  initialServiceId: string | null;
+}) {
+  const { colors } = useTheme();
+  const pricingServices = isStudentPricing ? STUDENT_SERVICES : SERVICES;
+  const pricingCategories = isStudentPricing ? STUDENT_CATEGORIES : CATEGORIES;
+
+  const [step, setStep] = useState<Step>(initialServiceId ? 2 : 1);
+  const [serviceId, setServiceId] = useState(initialServiceId);
+  const [planId, setPlanId] = useState('standard');
   const [qtyMap, setQtyMap] = useState<Record<string, number>>({});
-
   const [formData, setFormData] = useState({ name: '', email: '', phone: '', notes: '', figmaUrl: '' });
   const [projectDocument, setProjectDocument] = useState<File | null>(null);
   const [errors, setErrors] = useState<Errors>({});
@@ -215,12 +228,12 @@ export default function PricingPage() {
   };
 
   // Reusable components
-  const Stepper = () => (
+  const renderStepper = () => (
     <div className="wz-stepper" aria-label="Order progress">
       {STEPS.map((s, i) => {
         const done = step > s.n;
         const active = step === s.n;
-        const clickable = done && step !== 4;
+        const clickable = done && step !== 4 && !isSubmitting;
         return (
           <React.Fragment key={s.n}>
             <button
@@ -240,7 +253,7 @@ export default function PricingPage() {
     </div>
   );
 
-  const OrderSummary = () =>
+  const renderOrderSummary = () =>
     service && plan && bill ? (
       <div className="glass-card wz-panel" style={{ position: 'sticky', top: '24px' }}>
         <h3 className="wz-title">Order Summary</h3>
@@ -280,7 +293,7 @@ export default function PricingPage() {
       </div>
     ) : null;
 
-  const CheckoutSummary = () =>
+  const renderCheckoutSummary = () =>
     service && plan && bill ? (
       <div className="glass-card wz-panel">
         <h3 className="wz-title">Order Summary</h3>
@@ -346,14 +359,14 @@ export default function PricingPage() {
                 ? 'Choose the academic support you need and build a student-friendly guidance package.'
                 : 'Create your package with adding services what you want'}</p>
             </div>
-            {step <= 3 && <Stepper />}
+            {step <= 3 && renderStepper()}
           </div>
 
           {/* STEP 1: SELECT SERVICE */}
           {step === 1 && (
             <div key="step1" className="wz-view">
               <div className="wz-services">
-                {pricingServices.map((s) => {
+                {pricingServices.map((s, index) => {
                   const selected = serviceId === s.id;
                   return (
                     <button
@@ -364,7 +377,17 @@ export default function PricingPage() {
                       aria-pressed={selected}
                     >
                       {selected && <span className="wz-check">✓</span>}
-                      <img className="wz-service-image" src={SERVICE_IMAGES[s.id]} alt="" aria-hidden="true" />
+                      <img
+                        className="wz-service-image"
+                        src={SERVICE_IMAGES[s.id]}
+                        alt=""
+                        aria-hidden="true"
+                        width={677}
+                        height={369}
+                        loading={index < 2 ? 'eager' : 'lazy'}
+                        fetchPriority={index === 0 ? 'high' : 'auto'}
+                        decoding="async"
+                      />
                       <h3>{s.name}</h3>
                       <ul className="wz-service-tags">
                         {pricingCategories[s.id]?.slice(0, 5).map((cat, idx) => (
@@ -399,7 +422,7 @@ export default function PricingPage() {
           {step === 2 && service && plan && bill && (
             <div key="step2" className="wz-view">
               <div className="wz-split-layout">
-                <div className="wz-split-left" style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+                <div className="wz-split-left">
                   {service.id === 'iot' && (
                     <div className="wz-iot-notice" style={{
                       padding: '12px 16px',
@@ -420,95 +443,94 @@ export default function PricingPage() {
                     </div>
                   )}
                   <div className="wz-packages">
-                  {service.plans.map((p) => {
-                    const isSelected = plan.id === p.id;
-                    return (
-                      <div
-                        key={p.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => handleSelectPlan(p)}
-                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelectPlan(p)}
-                        className={`glass-card wz-pkg ${isSelected ? 'selected' : ''}`}
-                      >
-                        {p.popular && <span className="wz-badge">Popular</span>}
-                        <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 8px', color: colors.textPrimary }}>{p.name}</h3>
-                        <div className="wz-pkg-price" style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-1px', color: colors.textPrimary, marginBottom: '12px' }}>
-                          {formatLKR(p.price)}
-                        </div>
-                        <span className="wz-chip">⏱ {formatDays(p.days)}</span>
-
-                        <ul className="wz-features">
-                          {p.features.map((f, i) => (
-                            <li key={i}>
-                              <span className="wz-dot" />
-                              {f}
-                            </li>
-                          ))}
-                        </ul>
-
-                        <button
-                          className={isSelected ? 'btn-primary' : 'btn-secondary'}
-                          style={{ width: '100%', pointerEvents: 'none', padding: '11px', fontSize: '0.85rem' }}
-                          tabIndex={-1}
-                        >
-                          {isSelected ? 'Selected' : 'Select Plan'}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="glass-card wz-panel">
-                  <h3 className="wz-title">Additional Features</h3>
-                  <p className="wz-sub">Optional extras for {service.name}. Unit price and extra duration are shown for each item.</p>
-
-                  <div className="wz-addons">
-                    {service.addons.map((addon) => {
-                      const included = getIncludedQty(plan, addon.id);
-                      const qty = qtyMap[addon.id] !== undefined ? qtyMap[addon.id] : included;
-                      const min = included;
-                      const max = addon.id === 'express' ? Math.max(plan.days - 1, 0) : min + MAX_ADDON_QTY;
-                      const extra = Math.max(0, qty - included);
-                      const isExtra = extra > 0;
-
+                    {service.plans.map((p) => {
+                      const isSelected = plan.id === p.id;
                       return (
-                        <div key={addon.id} className={`wz-addon ${isExtra ? 'active' : ''}`}>
-                          <div style={{ minWidth: 0 }}>
-                            <div className="wz-addon-name">{addon.name}</div>
-                            <div className="wz-addon-meta">
-                              {formatLKR(addon.price)} / {addon.unit} · {formatAddonDays(addon.days)}
-                            </div>
+                        <div
+                          key={p.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => handleSelectPlan(p)}
+                          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelectPlan(p)}
+                          className={`glass-card wz-pkg ${isSelected ? 'selected' : ''}`}
+                        >
+                          {p.popular && <span className="wz-badge">Popular</span>}
+                          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 8px', color: colors.textPrimary }}>{p.name}</h3>
+                          <div className="wz-pkg-price" style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-1px', color: colors.textPrimary, marginBottom: '12px' }}>
+                            {formatLKR(p.price)}
                           </div>
-                          <div className="wz-qty">
-                            <button
-                              type="button"
-                              aria-label={`Decrease ${addon.name}`}
-                              disabled={qty <= min}
-                              onClick={() => changeQty(addon.id, -1)}
-                            >
-                              −
-                            </button>
-                            <span style={{ fontWeight: 700 }}>{qty}</span>
-                            <button
-                              type="button"
-                              aria-label={`Increase ${addon.name}`}
-                              disabled={qty >= max}
-                              onClick={() => changeQty(addon.id, 1)}
-                            >
-                              +
-                            </button>
-                          </div>
+                          <span className="wz-chip">⏱ {formatDays(p.days)}</span>
+
+                          <ul className="wz-features">
+                            {p.features.map((f, i) => (
+                              <li key={i}>
+                                <span className="wz-dot" />
+                                {f}
+                              </li>
+                            ))}
+                          </ul>
+
+                          <button
+                            className={isSelected ? 'btn-primary' : 'btn-secondary'}
+                            style={{ width: '100%', pointerEvents: 'none', padding: '11px', fontSize: '0.85rem' }}
+                            tabIndex={-1}
+                          >
+                            {isSelected ? 'Selected' : 'Select Plan'}
+                          </button>
                         </div>
                       );
                     })}
                   </div>
+
+                  <div className="glass-card wz-panel">
+                    <h3 className="wz-title">Additional Features</h3>
+                    <p className="wz-sub">Optional extras for {service.name}. Unit price and extra duration are shown for each item.</p>
+
+                    <div className="wz-addons">
+                      {service.addons.map((addon) => {
+                        const included = getIncludedQty(plan, addon.id);
+                        const qty = qtyMap[addon.id] !== undefined ? qtyMap[addon.id] : included;
+                        const min = included;
+                        const max = addon.id === 'express' ? Math.max(plan.days - 1, 0) : min + MAX_ADDON_QTY;
+                        const extra = Math.max(0, qty - included);
+                        const isExtra = extra > 0;
+
+                        return (
+                          <div key={addon.id} className={`wz-addon ${isExtra ? 'active' : ''}`}>
+                            <div style={{ minWidth: 0 }}>
+                              <div className="wz-addon-name">{addon.name}</div>
+                              <div className="wz-addon-meta">
+                                {formatLKR(addon.price)} / {addon.unit} · {formatAddonDays(addon.days)}
+                              </div>
+                            </div>
+                            <div className="wz-qty">
+                              <button
+                                type="button"
+                                aria-label={`Decrease ${addon.name}`}
+                                disabled={qty <= min}
+                                onClick={() => changeQty(addon.id, -1)}
+                              >
+                                −
+                              </button>
+                              <span style={{ fontWeight: 700 }}>{qty}</span>
+                              <button
+                                type="button"
+                                aria-label={`Increase ${addon.name}`}
+                                disabled={qty >= max}
+                                onClick={() => changeQty(addon.id, 1)}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-                </div>
-                {/* Right side: Sticky Order Summary (hidden on mobile via CSS) */}
-                <div className="wz-order-summary-side">
-                  <OrderSummary />
-                </div>
+                <aside className="wz-order-summary-side" aria-label="Order summary">
+                  {renderOrderSummary()}
+                </aside>
               </div>
 
               <div className="wz-bar">
@@ -547,8 +569,8 @@ export default function PricingPage() {
                         id="co-name"
                         type="text"
                         placeholder={isStudentPricing
-                          ? 'e.g. Kamal Perera - University of Moratuwa'
-                          : 'e.g. Kamal Perera - Acme Technologies'}
+                          ? 'e.g. Kamal Perera, University of Moratuwa'
+                          : 'e.g. Kamal Perera, Acme Technologies'}
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         className={`input-field ${errors.name ? 'invalid' : ''}`}
@@ -634,7 +656,7 @@ export default function PricingPage() {
                   </div>
                 </form>
 
-                <CheckoutSummary />
+                {renderCheckoutSummary()}
               </div>
 
               <div className="wz-bar">

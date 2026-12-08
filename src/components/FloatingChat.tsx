@@ -2,11 +2,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Send, Loader2, Bot, ArrowUpRight } from 'lucide-react';
 import { sendChatMessage, type ChatMessage, type ChatAction } from '../services/chatService';
-import botSleep from '../assets/bot-sleep.png';
-import botAwake from '../assets/bot-awake.png';
-import bot1 from '../assets/bot1.png';
-import bot2 from '../assets/bot2.png';
 import './FloatingChat.css';
+
+const botSleep = '/visuals/bot-sleep.webp';
+const botAwake = '/visuals/bot-awake.webp';
+const bot1 = '/visuals/bot1.webp';
+const bot2 = '/visuals/bot2.webp';
 
 // Sanitize HTML and parse markdown formatting
 const escapeHtml = (s: string) =>
@@ -17,19 +18,19 @@ const formatMessage = (text: string) => {
   const html = escapeHtml(text)
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/^\s*[\*\-]\s+(.*)$/gm, '<div class="chat-bullet-line">• $1</div>')
+    .replace(/^\s*[*-]\s+(.*)$/gm, '<div class="chat-bullet-line">• $1</div>')
     .replace(/\n/g, '<br />')
     .replace(/<div class="chat-bullet-line">/g, '<div class="chat-bullet-line" style="margin: 3px 0; padding-left: 4px;">')
     .replace(/<br \/><div/g, '<div');
   return { __html: html };
 };
 
-export const FloatingChat = () => {
-  const [isOpen, setIsOpen] = useState(false);
+export const FloatingChat = ({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boolean) => void }) => {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [blinkOpen, setBlinkOpen] = useState(true);
+  const [pageHidden, setPageHidden] = useState(() => document.hidden);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'model',
@@ -41,28 +42,49 @@ export const FloatingChat = () => {
     }
   ]);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const dismissOutside = (event: MouseEvent) => {
+      const path = event.composedPath();
+      if (panelRef.current && path.includes(panelRef.current)) return;
+      if (toggleRef.current && path.includes(toggleRef.current)) return;
+      setIsOpen(false);
+    };
+    document.addEventListener('click', dismissOutside, true);
+    return () => document.removeEventListener('click', dismissOutside, true);
+  }, [isOpen, setIsOpen]);
+
   // Avatar blink animation
   useEffect(() => {
-    let timeoutId: number;
-    const interval = window.setInterval(() => {
-      setBlinkOpen(false);
-      timeoutId = window.setTimeout(() => setBlinkOpen(true), 200);
-    }, 2000);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timeoutId = 0;
+    let interval = 0;
+    const sync = () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timeoutId);
+      setPageHidden(document.hidden);
+      setBlinkOpen(true);
+      if (motion.matches || document.hidden) return;
+      interval = window.setInterval(() => {
+        setBlinkOpen(false);
+        timeoutId = window.setTimeout(() => setBlinkOpen(true), 200);
+      }, 2000);
+    };
+    sync();
+    motion.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
     return () => {
+      motion.removeEventListener('change', sync);
+      document.removeEventListener('visibilitychange', sync);
       window.clearInterval(interval);
       window.clearTimeout(timeoutId);
     };
-  }, []);
-
-  // Preload avatars
-  useEffect(() => {
-    [bot1, bot2, botSleep, botAwake].forEach((src) => {
-      const img = new Image();
-      img.src = src;
-    });
   }, []);
 
   const headerAvatar = blinkOpen ? bot2 : bot1;
@@ -122,14 +144,14 @@ export const FloatingChat = () => {
   };
 
   return (
-    <div className="floating-chat-container">
+    <div className="floating-chat-container" data-paused={pageHidden || undefined}>
       {isOpen && (
-        <div className="floating-chat-window">
+        <div ref={panelRef} className="floating-chat-window">
           {/* Header */}
           <div className="floating-chat-header">
             <div className="header-left">
               <div className="header-avatar">
-                <img src={headerAvatar} alt="pedit" />
+                <img src={headerAvatar} alt="pedit" width={256} height={191} decoding="async" />
               </div>
               <div>
                 <h3 className="header-title">pedit Assistant</h3>
@@ -223,6 +245,7 @@ export const FloatingChat = () => {
 
       {/* Floating Action Button */}
       <button
+        ref={toggleRef}
         onClick={() => setIsOpen(!isOpen)}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -237,6 +260,10 @@ export const FloatingChat = () => {
           <div className="robot-container">
             <img
               src={fabAvatar}
+              width={256}
+              height={191}
+              decoding="async"
+              fetchPriority={fabAvatar === botSleep ? 'high' : 'low'}
               alt="pedit Chat Bot"
               className="robot-img"
             />

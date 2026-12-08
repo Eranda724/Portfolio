@@ -6,6 +6,16 @@ export function useVisualMotion() {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     let observer: IntersectionObserver | undefined;
     const animations = new Set<Animation>();
+
+    // Track Hero visibility separately so scroll reveals can still replay on re-entry.
+    const hero = document.getElementById('hero');
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      (entry.target as HTMLElement).dataset.inView = String(entry.isIntersecting);
+    }, { threshold: 0.01 });
+    if (hero) visibilityObserver.observe(hero);
+    const syncTabVisibility = () => document.documentElement.classList.toggle('page-hidden', document.hidden);
+    syncTabVisibility();
+    document.addEventListener('visibilitychange', syncTabVisibility);
     const reset = () => {
       observer?.disconnect();
       animations.forEach(animation => animation.cancel());
@@ -38,7 +48,7 @@ export function useVisualMotion() {
             { opacity: 1, transform: 'translateY(0)' },
           ], {
             duration: 720,
-            delay: entry.target.matches('.section-intro>p, .about-copy>p, .cta-section .flow-heading~p') ? 420 : 0,
+            delay: entry.target.matches('.section-intro>p') ? 420 : 0,
             easing: 'cubic-bezier(.22,1,.36,1)',
             fill: 'both',
           });
@@ -46,8 +56,7 @@ export function useVisualMotion() {
           animation.onfinish = () => animations.delete(animation);
         });
       }, {
-        // Use the middle of the viewport as the activation zone. In particular,
-        // this prevents About from animating while the user is still on Home.
+        // Use the middle of the viewport as the activation zone.
         rootMargin: '-12% 0px -35% 0px',
         threshold: 0.08,
       });
@@ -55,21 +64,25 @@ export function useVisualMotion() {
         '.section-intro>div',
         '.section-intro>.flow-heading',
         '.section-intro>p',
-        '.about-copy>div:first-child',
-        '.about-copy>.flow-heading',
-        '.about-copy>div:nth-of-type(2)>p',
-        '.cta-section .flow-heading',
-        '.cta-section .flow-heading~p',
         '.service-card',
         '.concept-project',
         '.advantage-card',
         '.metric-value',
-        '.faq-list',
         '.contact-grid',
-      ].join(',')).forEach(element => observer?.observe(element));
+      ].join(',')).forEach(element => {
+        if (element.closest('#services, #why-us, #products, #impact, #faq, #cta, #contact')) return;
+        observer?.observe(element);
+      });
     };
     start();
     media.addEventListener('change', start);
-    return () => { reset(); media.removeEventListener('change', start); };
+    return () => {
+      reset();
+      media.removeEventListener('change', start);
+      visibilityObserver.disconnect();
+      if (hero) delete hero.dataset.inView;
+      document.removeEventListener('visibilitychange', syncTabVisibility);
+      document.documentElement.classList.remove('page-hidden');
+    };
   }, []);
 }

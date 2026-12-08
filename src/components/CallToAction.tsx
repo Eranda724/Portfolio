@@ -1,149 +1,101 @@
-import { AnimatedBackground } from './AnimatedBackground';
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { Sparkles, Send, Mail, BriefcaseBusiness, GraduationCap } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Sparkles, Send, Mail, BriefcaseBusiness, GraduationCap, Clock } from 'lucide-react';
 
-interface CallToActionProps {
-  onOpenQuote: () => void;
-}
+const copy = {
+  badge: 'From idea to launch',
+  availability: 'Now booking new projects',
+  heading: 'Ready to build your next project?',
+  description: 'Tell us what you need. We will review your idea, suggest the best approach, and send a clear quote within one business day.',
+  chips: ['Web apps', 'Mobile apps', 'IoT systems', 'Final-year projects'],
+  contact: 'Contact us today',
+  email: 'hello@peditlab.com',
+  service: 'Service pricing',
+  student: 'Student pricing',
+  note: 'Typical reply within one business day. No obligation.',
+  live: 'Live',
+  copied: 'Email address copied',
+};
 
-export const CallToAction: React.FC<CallToActionProps> = ({ onOpenQuote }) => {
-  const { colors, mode } = useTheme();
-
+export function CallToAction({ onOpenQuote }: { onOpenQuote: () => void }) {
+  const navigate = useNavigate();
+  const panel = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [toast, setToast] = useState(false);
+  useEffect(() => {
+    const element = panel.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) element.dataset.entered = 'true';
+      element.dataset.moving = String(entry.isIntersecting);
+    });
+    observer.observe(element);
+    return () => { observer.disconnect(); clearTimeout(timer.current); };
+  }, []);
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(copy.email);
+      clearTimeout(timer.current);
+      setToast(true);
+      timer.current = setTimeout(() => setToast(false), 1800);
+    } catch { /* The mailto link remains available when clipboard permission is denied. */ }
+  }
   return (
-    <section id="cta" className="cta-section premium-section"
-      style={{
-        padding: '90px 0',
-        position: 'relative',
-        background: `radial-gradient(ellipse at 50% 50%, ${colors.glowPrimary} 0%, ${colors.bgPrimary} 100%)`,
-        overflow: 'hidden',
-      }}
-    >
-      <AnimatedBackground />
+    <section id="cta" className="premium-section cta-section">
       <div className="container-custom">
-        <div
-          className="glass-card"
-          style={{
-            padding: '60px 40px',
-            borderRadius: '32px',
-            textAlign: 'center',
-            position: 'relative',
-            overflow: 'hidden',
-            border: `1px solid ${colors.borderGlow}`,
-            boxShadow: `0 20px 50px -10px ${colors.glowPrimary}`,
-          }}
-        >
-          {/* Background Ambient Glow */}
-          <div
-            style={{
-              position: 'absolute',
-              top: '-50%',
-              left: '30%',
-              width: '400px',
-              height: '400px',
-              background: colors.primary,
-              filter: 'blur(150px)',
-              opacity: 0.15,
-              pointerEvents: 'none',
-            }}
-          />
-
-          <div className="cta-visual" aria-hidden="true">
-            <img
-              src={mode === 'dark' ? '/visuals/innovation-lab-dark.svg' : '/visuals/innovation-lab.svg'}
-              alt=""
-            />
-            <span className="cta-visual-orbit cta-visual-orbit-one" />
-            <span className="cta-visual-orbit cta-visual-orbit-two" />
-          </div>
-
-          <div className="cta-copy" style={{ position: 'relative', zIndex: 2, maxWidth: '800px' }}>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '6px 16px',
-                borderRadius: '30px',
-                background: 'rgba(0, 240, 255, 0.15)',
-                border: `1px solid ${colors.primary}`,
-                marginBottom: '20px',
-              }}
-            >
-              <Sparkles size={16} color={colors.primary} />
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: colors.primary, letterSpacing: '0.5px' }}>
-                START YOUR PROJECT TODAY
-              </span>
+        <div className="project-card" ref={panel}>
+          <div className="project-left">
+            <span className="project-pill"><Sparkles size={15} aria-hidden="true" />{copy.badge}</span>
+            <div className="project-art" aria-hidden="true">
+              <svg viewBox="0 0 440 330" focusable="false">
+                <ellipse className="project-shadow" cx="220" cy="275" rx="100" ry="23" fill="#06152c" opacity=".6" />
+                <path d="M70 215 220 130 370 215 220 300Z" fill="#38d5f5" fillOpacity=".07" stroke="#38d5f5" strokeOpacity=".15" strokeDasharray="3 5" />
+                <g className="project-ring"><ellipse cx="220" cy="215" rx="155" ry="75" fill="none" stroke="#58bbef" strokeOpacity=".3" strokeDasharray="3 6" /></g>
+                <g className="project-float">
+                  {[{x:118,y:230,w:102,h:50},{x:148,y:196,w:72,h:36},{x:174,y:165,w:46,h:23},{x:191,y:112,w:29,h:15}].map((s,i) => (
+                    <g className="project-layer" key={i} style={{ animationDelay: i*160+'ms' }}>
+                      <path d={`M${s.x} ${s.y}l${s.w} ${-s.h} ${s.w} ${s.h} -${s.w} ${s.h}Z`} fill={i===3?'#97edff':'#52c7f4'} />
+                      <path d={`M${s.x} ${s.y}v${i===3?36:18}l${s.w} ${s.h}v-${i===3?36:18}Z`} fill="#228fce" />
+                      <path d={`M220 ${s.y+s.h}l${s.w} -${s.h}v${i===3?36:18}l-${s.w} ${s.h}Z`} fill="#1761a5" />
+                    </g>
+                  ))}
+                </g>
+                {[{x:62,y:89},{x:302,y:171}].map((p,i)=>(
+                  <g transform={`translate(${p.x} ${p.y}) skewY(-12)`} key={i}>
+                    <g className={`project-code-enter project-code-${i}`}>
+                      <g className={`project-code-float project-code-${i}`}>
+                        <rect width="78" height="58" rx="7" fill="#16365c" stroke="#38729b" />
+                        {[15,26,36,46].map((y,j)=><path key={y} d={`M12 ${y}h${44-j*6}`} stroke={j?'#658bb3':'#38d5f5'} strokeWidth="3" strokeLinecap="round" />)}
+                      </g>
+                    </g>
+                  </g>
+                ))}
+              </svg>
+              <span className="project-live"><i />{copy.live}</span>
             </div>
-
-            {/* Heading */}
-            <h2
-              className="flow-heading"
-              style={{
-                fontSize: 'clamp(2.3rem, 4.5vw, 3.4rem)',
-                fontWeight: 800,
-                color: colors.textPrimary,
-                marginBottom: '20px',
-                lineHeight: 1.15,
-              }}
-            >
-              <span className="flow-heading-line">Ready to Build</span>
-              <span className="flow-heading-line">Something Extraordinary?</span>
-            </h2>
-
-            {/* Body Text */}
-            <p
-              style={{
-                fontSize: 'clamp(1.05rem, 1.8vw, 1.25rem)',
-                color: colors.textSecondary,
-                lineHeight: 1.6,
-                marginBottom: '36px',
-              }}
-            >
-              Tell us what you want to build. We will help shape the right solution and next steps.
-            </p>
-
-            {/* Button */}
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
-              <button
-                onClick={onOpenQuote}
-                className="btn-primary"
-                style={{
-                  padding: '16px 36px',
-                  fontSize: '1.05rem',
-                }}
-              >
-                <span>Contact Us Today</span>
-                <Send size={18} />
-              </button>
-
-              <a
-                href="mailto:hello@peditlab.com"
-                className="btn-secondary"
-                style={{
-                  padding: '16px 32px',
-                  fontSize: '1.05rem',
-                  textDecoration: 'none',
-                }}
-              >
-                <Mail size={18} color={colors.primary} />
-                <span>hello@peditlab.com</span>
-              </a>
-
-              <Link to="/pricing" className="btn-secondary cta-pricing-link">
-                <BriefcaseBusiness size={18} />
-                <span>Service Pricing</span>
-              </Link>
-
-              <Link to="/pricing?audience=student" className="btn-secondary cta-pricing-link">
-                <GraduationCap size={18} />
-                <span>Student Pricing</span>
-              </Link>
-            </div>
+            <div className="project-chips">{copy.chips.map(chip=><span key={chip}>{chip}</span>)}</div>
           </div>
+          <div className="project-content">
+            <span className="project-availability"><i />{copy.availability}</span>
+            <h2>{copy.heading}</h2>
+            <p>{copy.description}</p>
+            <div className="project-actions" onPointerMove={event => {
+              const target = (event.target as HTMLElement).closest<HTMLElement>('.project-action');
+              if (!target) return;
+              const rect = target.getBoundingClientRect();
+              target.style.setProperty('--mx', event.clientX-rect.left+'px');
+              target.style.setProperty('--my', event.clientY-rect.top+'px');
+            }}>
+              <a className="project-action project-primary" href="#contact" onClick={event=>{event.preventDefault();onOpenQuote();}}>{copy.contact}<Send aria-hidden="true" size={19}/></a>
+              <a className="project-action" href={'mailto:'+copy.email} onClick={copyEmail}><Mail aria-hidden="true" size={19}/>{copy.email}</a>
+              <a className="project-action" href="#service-pricing" onClick={event => { if (!document.getElementById("service-pricing")) { event.preventDefault(); navigate("/pricing"); } }}><BriefcaseBusiness aria-hidden="true" size={19}/>{copy.service}</a>
+              <a className="project-action" href="#student-pricing" onClick={event => { if (!document.getElementById("student-pricing")) { event.preventDefault(); navigate("/pricing?audience=student"); } }}><GraduationCap aria-hidden="true" size={20}/>{copy.student}</a>
+            </div>
+            <div className="project-note"><Clock aria-hidden="true" size={17}/>{copy.note}</div>
+          </div>
+          <div className="project-toast" role="status" aria-live="polite">{toast ? copy.copied : ''}</div>
         </div>
       </div>
     </section>
   );
-};
+}

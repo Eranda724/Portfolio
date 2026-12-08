@@ -1,6 +1,4 @@
-import { useState } from 'react';
-import { ChevronDown, HelpCircle, MessageCircleQuestion } from 'lucide-react';
-import { AnimatedBackground } from './AnimatedBackground';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext';
 
 const questions = [
@@ -40,49 +38,74 @@ const questions = [
 
 export function FrequentlyAskedQuestions() {
   const { colors } = useTheme();
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+
+    const bounds = list.getBoundingClientRect();
+    if (bounds.top < window.innerHeight && bounds.bottom > 0) {
+      list.dataset.entered = '';
+      return;
+    }
+
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      list.dataset.entered = '';
+      observer.disconnect();
+    }, { rootMargin: '0px 0px 80px' });
+
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <section id="faq" className="premium-section faq-section" style={{ background: colors.bgPrimary }}>
-      <AnimatedBackground />
       <div className="container-custom">
         <div className="faq-layout">
-          <div className="faq-intro">
-            <div className="faq-kicker"><HelpCircle size={15} /><span>QUESTIONS &amp; ANSWERS</span></div>
-            <h2 className="flow-heading">
-              <span className="flow-heading-line">Answers Before</span>
-              <span className="flow-heading-line">You Get Started</span>
-            </h2>
+          <header className="section-intro section-intro-centered faq-intro">
+            <h2>Frequently asked questions</h2>
             <p>Clear answers about our process, pricing, delivery, ownership, and student project support.</p>
-            <a className="faq-contact-link" href="#contact">
-              <MessageCircleQuestion size={18} />
-              <span>Still have a question? Talk to us</span>
-            </a>
-          </div>
+          </header>
 
-          <div className="faq-list">
+          <div className="faq-list" ref={listRef}>
             {questions.map((item, index) => {
               const isOpen = openIndex === index;
               return (
-                <article className={`faq-item${isOpen ? ' is-open' : ''}`} key={item.question}>
-                  <button
-                    type="button"
-                    className="faq-question"
-                    aria-expanded={isOpen}
-                    aria-controls={`faq-answer-${index}`}
-                    onClick={() => setOpenIndex(isOpen ? null : index)}
+                <article className={`faq-item${isOpen ? ' is-open' : ''}`} key={item.question} style={{ animationDelay: `${index * 70}ms` }}>
+                  <h3 className="faq-item-heading">
+                    <button
+                      id={`faq-question-${index}`}
+                      type="button"
+                      className="faq-question"
+                      aria-expanded={isOpen}
+                      aria-controls={`faq-answer-${index}`}
+                      onClick={() => setOpenIndex(current => current === index ? null : index)}
+                    >
+                      <span className="faq-label">{item.question}</span>
+                      <span className="faq-icon" aria-hidden="true" />
+                    </button>
+                  </h3>
+                  <div
+                    className="faq-answer-wrap"
+                    id={`faq-answer-${index}`}
+                    role="region"
+                    aria-labelledby={`faq-question-${index}`}
+                    aria-hidden={!isOpen}
                   >
-                    <span className="faq-number">{String(index + 1).padStart(2, '0')}</span>
-                    <span>{item.question}</span>
-                    <ChevronDown className="faq-chevron" size={20} />
-                  </button>
-                  <div className="faq-answer-wrap" id={`faq-answer-${index}`}>
                     <div className="faq-answer"><p>{item.answer}</p></div>
                   </div>
                 </article>
               );
             })}
           </div>
+
+          <a className="faq-contact-link" href="#contact">
+            Still have a question? Talk to us
+          </a>
         </div>
       </div>
     </section>

@@ -88,7 +88,7 @@
 }
 .wz-service:hover { transform: translateY(-3px); border-color: var(--color-primary); }
 .wz-service.selected { border-color: var(--color-primary); box-shadow: var(--color-shadow-card); background: linear-gradient(160deg, color-mix(in srgb, var(--color-primary) 14%, transparent), var(--color-bg-card) 70%); }
-.wz-service-image { width: 100%; height: 80px; object-fit: contain; margin: 0 auto 2px; transform: scale(1.4); transform-origin: center; display: block; }
+.wz-service-image { width: 100%; height: 80px; object-fit: contain; margin: 0 auto 2px; transform-origin: center; display: block; }
 .wz-service h3 {
   margin: 2px 0 6px;
   font-size: 0.95rem;
@@ -104,7 +104,7 @@
 }
 .wz-service-tags { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .wz-service-tags li { display: flex; align-items: flex-start; font-size: 0.65rem; color: var(--color-text-secondary); line-height: 1.3; letter-spacing: -0.1px; }
-.wz-service-tags li .tag-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; flex: 1; min-width: 0; }
+.wz-service-tags li .tag-text { overflow-wrap: anywhere; display: block; flex: 1; min-width: 0; }
 .wz-check {
   position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800;
@@ -181,11 +181,11 @@
 .wz-qty button:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
 .wz-qty span { min-width: 24px; text-align: center; font-size: 0.95rem; font-weight: 700; color: var(--color-text-primary); }
 
-/* Split layout for steps 2 & 3 */
+/* Step 2 uses the document scroll. */
 .wz-split-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
-.wz-split-left { max-height: calc(100vh - 280px); overflow-y: auto; padding: 24px 12px 24px 8px; margin: -24px 0 -24px -8px; }
-.wz-split-left::-webkit-scrollbar { width: 6px; }
-.wz-split-left::-webkit-scrollbar-thumb { background: var(--color-border-color); border-radius: 4px; }
+.wz-split-left { display: grid; gap: 20px; min-width: 0; }
+.wz-order-summary-side { min-width: 0; }
+
 /* Form fields & checkout layout */
 .wz-field { display: flex; flex-direction: column; gap: 7px; }
 .wz-label {
@@ -364,8 +364,7 @@
   }
   .wz-services  { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .wz-packages  { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wz-split-layout, .wz-checkout-layout { grid-template-columns: minmax(0, 1fr); }
-  .wz-split-left { max-height: none; overflow-y: visible; padding: 0; margin: 0; }
+  .wz-checkout-layout, .wz-split-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ─── MOBILE (≤ 640px) ─────────────────────────────────────── */
@@ -405,7 +404,7 @@
     width: 100%;
     height: 72px;
     object-fit: contain;
-    transform: scale(1.4);
+
     transform-origin: center;
     margin-bottom: 0;
     display: block;
@@ -445,9 +444,7 @@
     flex-shrink: 0;
   }
   .wz-service-tags li .tag-text {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
     display: block;
     flex: 1;
     min-width: 0;
@@ -461,7 +458,6 @@
   .wz-features { gap: 7px; margin: 12px 0 16px; }
   .wz-features li { font-size: 0.8rem; }
 
-  /* Step 2 – Right order summary panel (live total in bar is enough on mobile) */
   .wz-order-summary-side { display: none; }
 
   /* Step 2 – IoT notice */
@@ -540,7 +536,7 @@
   .wz-step-line { min-width: 10px; }
   .wz-step.active .wz-step-label { font-size: 0.75rem; }
   .wz-service { padding: 12px 10px; }
-  .wz-service-image { height: 64px; transform: scale(1.35); margin-bottom: 0; }
+  .wz-service-image { height: 64px; margin-bottom: 0; }
   .wz-service h3 { font-size: 0.8rem; margin: 2px 0 4px; }
   .wz-service-tags { gap: 4px; }
   .wz-service-tags li { font-size: 0.62rem; }
